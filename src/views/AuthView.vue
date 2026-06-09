@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useRouter } from "vue-router";
 import {
     NCard,
     NButton,
@@ -15,6 +16,7 @@ import {
 } from "naive-ui";
 import { ApiError, post } from "../utils/request";
 
+const router = useRouter();
 const message = useMessage();
 
 const activeTab = ref<"login" | "register">("login");
@@ -70,7 +72,6 @@ const registerRules: FormRules = {
     ],
 };
 
-// --- Handlers ---
 function handleLogin(e: MouseEvent) {
     e.preventDefault();
     loginFormRef.value?.validate(async (errors) => {
@@ -83,6 +84,7 @@ function handleLogin(e: MouseEvent) {
                 password: loginModel.value.password,
             });
             message.success("登录成功");
+            router.push({ name: "chat" });
         } catch (e: unknown) {
             message.error(e instanceof ApiError ? e.message : "请求失败");
         } finally {

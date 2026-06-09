@@ -12,6 +12,11 @@ const router = createRouter({
             name: "auth",
             component: () => import("@/views/AuthView.vue"),
         },
+        {
+            path: "/chat",
+            name: "chat",
+            component: () => import("@/views/ChatView.vue"),
+        },
     ],
 });
 
