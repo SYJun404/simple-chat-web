@@ -1,0 +1,250 @@
+<script setup lang="ts">
+import { ref } from "vue";
+import {
+    NCard,
+    NButton,
+    NInput,
+    NForm,
+    NFormItem,
+    NTabPane,
+    NTabs,
+    useMessage,
+    NFormItemRow,
+    type FormInst,
+    type FormRules,
+} from "naive-ui";
+import { ApiError, post } from "../utils/request";
+
+const message = useMessage();
+
+const activeTab = ref<"login" | "register">("login");
+
+const loginModel = ref({ username: "", password: "" });
+const registerModel = ref({
+    username: "",
+    nickname: "",
+    password: "",
+    confirmPassword: "",
+});
+
+const loginFormRef = ref<FormInst | null>(null);
+const registerFormRef = ref<FormInst | null>(null);
+
+const loading = ref(false);
+
+const loginRules: FormRules = {
+    username: [
+        { required: true, message: "请输入账号", trigger: "blur" },
+        { type: "string", message: "账号格式不正确", trigger: "blur" },
+    ],
+    password: [
+        { required: true, message: "请输入密码", trigger: "blur" },
+        { min: 6, message: "密码至少 6 位", trigger: "blur" },
+    ],
+};
+
+const registerRules: FormRules = {
+    username: [
+        { required: true, message: "输入你的账号", trigger: "blur" },
+        { min: 2, max: 20, message: "用户名长度 2~20 位", trigger: "blur" },
+    ],
+    nickname: [
+        { required: true, message: "输入你的昵称", trigger: "blur" },
+        { min: 2, max: 20, message: "昵称长度 2~20 位", trigger: "blur" },
+    ],
+    password: [
+        { required: true, message: "请输入密码", trigger: "blur" },
+        { min: 6, message: "密码至少 6 位", trigger: "blur" },
+    ],
+    confirmPassword: [
+        { required: true, message: "请确认密码", trigger: "blur" },
+        {
+            validator: (_rule, value: string) => {
+                if (value !== registerModel.value.password) {
+                    return new Error("两次密码不一致");
+                }
+                return true;
+            },
+            trigger: "blur",
+        },
+    ],
+};
+
+// --- Handlers ---
+function handleLogin(e: MouseEvent) {
+    e.preventDefault();
+    loginFormRef.value?.validate(async (errors) => {
+        if (errors) return;
+        loading.value = true;
+
+        try {
+            const res = await post("/api/auth/login", {
+                username: loginModel.value.username,
+                password: loginModel.value.password,
+            });
+            message.success("登录成功");
+        } catch (e: unknown) {
+            message.error(e instanceof ApiError ? e.message : "请求失败");
+        } finally {
+            loading.value = false;
+        }
+    });
+}
+
+function handleRegister(e: MouseEvent) {
+    e.preventDefault();
+    registerFormRef.value?.validate(async (errors) => {
+        if (errors) return;
+        loading.value = true;
+
+        try {
+            const res = await post("/api/auth/register", {
+                username: registerModel.value.username,
+                nickname: registerModel.value.nickname,
+                password: registerModel.value.password,
+            });
+            message.success("注册成功，请登录！");
+            activeTab.value = "login";
+            registerModel.value = {
+                nickname: "",
+                username: "",
+                password: "",
+                confirmPassword: "",
+            };
+        } catch (e: unknown) {
+            message.error(e instanceof ApiError ? e.message : "请求失败");
+        } finally {
+            loading.value = false;
+        }
+    });
+}
+
+function switchTab() {
+    loginFormRef.value?.restoreValidation();
+    registerFormRef.value?.restoreValidation();
+}
+</script>
+
+<template>
+    <div
+        class="flex min-h-screen items-center justify-center bg-linear-to-br from-sky-50 via-white to-indigo-50 px-4"
+    >
+        <NCard
+            class="w-full max-w-md shadow-2xl! shadow-indigo-200/50!"
+            :bordered="false"
+            size="large"
+        >
+            <!-- Logo -->
+            <div class="mb-6 text-center">
+                <div class="flex justify-center items-center w-full">
+                    <img class="h-14 w-14" src="/public/chat.png" alt="Logo" />
+                </div>
+                <h1 class="text-2xl font-bold text-gray-800">Simple Chat</h1>
+                <p class="mt-1 text-sm text-gray-400">Welcome Back</p>
+            </div>
+
+            <!-- Tabs -->
+            <NTabs
+                v-model:value="activeTab"
+                type="segment"
+                animated
+                justify-content="space-evenly"
+                @update:value="switchTab"
+                pane-style="padding:4px; padding-top:20px; box-sizing: border-box;"
+            >
+                <!-- 登录选项卡 -->
+                <NTabPane name="login" tab="Login">
+                    <NForm
+                        ref="loginFormRef"
+                        :model="loginModel"
+                        :rules="loginRules"
+                        label-placement="top"
+                        size="large"
+                        class="mt-2"
+                    >
+                        <NFormItem label="账号" path="username">
+                            <NInput
+                                v-model:value="loginModel.username"
+                                placeholder="你的账号"
+                                clearable
+                            />
+                        </NFormItem>
+                        <NFormItem label="密码" path="password">
+                            <NInput
+                                v-model:value="loginModel.password"
+                                type="password"
+                                placeholder="输入密码"
+                                show-password-on="click"
+                                clearable
+                            />
+                        </NFormItem>
+                        <NButton
+                            type="primary"
+                            size="large"
+                            block
+                            :loading="loading"
+                            @click="handleLogin"
+                        >
+                            登 录
+                        </NButton>
+                    </NForm>
+                </NTabPane>
+
+                <!-- 注册选项卡 -->
+                <NTabPane name="register" tab="Register">
+                    <NForm
+                        ref="registerFormRef"
+                        :model="registerModel"
+                        :rules="registerRules"
+                        label-placement="top"
+                        size="large"
+                        class="mt-2"
+                    >
+                        <NFormItem label="账号" path="username">
+                            <NInput
+                                v-model:value="registerModel.username"
+                                placeholder="输入你的账号"
+                                clearable
+                            />
+                        </NFormItem>
+
+                        <NFormItem label="昵称" path="nickname">
+                            <NInput
+                                v-model:value="registerModel.nickname"
+                                placeholder="输入你的昵称"
+                                clearable
+                            />
+                        </NFormItem>
+                        <NFormItem label="密码" path="password">
+                            <NInput
+                                v-model:value="registerModel.password"
+                                type="password"
+                                placeholder="至少 6 位密码"
+                                show-password-on="click"
+                                clearable
+                            />
+                        </NFormItem>
+                        <NFormItem label="确认密码" path="confirmPassword">
+                            <NInput
+                                v-model:value="registerModel.confirmPassword"
+                                type="password"
+                                placeholder="再次输入密码"
+                                show-password-on="click"
+                                clearable
+                            />
+                        </NFormItem>
+                        <NButton
+                            type="primary"
+                            size="large"
+                            block
+                            :loading="loading"
+                            @click="handleRegister"
+                        >
+                            注 册
+                        </NButton>
+                    </NForm>
+                </NTabPane>
+            </NTabs>
+        </NCard>
+    </div>
+</template>
