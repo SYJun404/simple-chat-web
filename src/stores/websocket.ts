@@ -2,10 +2,12 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 
 export interface ChatMessage {
+    id: number;
     fromUserId: number;
-    fromUsername: string;
+    toUserId: number;
     content: string;
-    timestamp: string;
+    sendTime: string;
+    isRead: number;
 }
 
 export interface FriendRequestData {

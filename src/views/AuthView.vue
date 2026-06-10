@@ -147,8 +147,12 @@ function switchTab() {
                 <div class="flex justify-center items-center w-full">
                     <img class="h-14 w-14" src="/public/chat.png" alt="Logo" />
                 </div>
-                <h1 class="text-2xl font-bold text-gray-800">Simple Chat</h1>
-                <p class="mt-1 text-sm text-gray-400">Welcome Back</p>
+                <h1 class="text-lg mt-2 font-bold text-gray-800">
+                    Simple Chat
+                </h1>
+                <p class="mt-1 text font-bold text-gray-300">
+                    Developed By SYJun
+                </p>
             </div>
 
             <!-- Tabs -->

@@ -7,19 +7,28 @@ import FriendList, { type Friend } from "@/components/chat/FriendList.vue";
 import { useAuthStore } from "../stores/auth";
 import { useWebSocketStore } from "../stores/websocket";
 import { get, post } from "@/utils/request";
-import { useNotification, NAvatar, NButton, NIcon } from "naive-ui";
+import { useNotification, useMessage, NAvatar, NButton, NIcon } from "naive-ui";
 import { CircleCheck, CircleX } from "@vicons/tabler";
 
 const auth = useAuthStore();
 
 const notification = useNotification();
+const mesNaive = useMessage();
 
 // ---websocket---
 const wsStore = useWebSocketStore();
 
 wsStore.setHandlers({
     onChatMessage(data) {
-        /* 更新消息列表 */
+        const list = (messagesByFriend.value[data.fromUserId] ??= []);
+        list.push({
+            id: data.id,
+            fromUserId: data.fromUserId,
+            toUserId: data.toUserId,
+            content: data.content,
+            sendTime: data.sendTime,
+            isRead: 1,
+        });
     },
     onFriendRequest(data) {
         const n = notification.create({
@@ -89,40 +98,13 @@ wsStore.initWebSocket(auth.user!.id);
 
 const inputText = ref("");
 
-// ── 好友数据 ──
+// ── 好友数据（假数据） ──
 const friends = ref<Friend[]>([]);
 
 const activeFriendId = ref(0);
 
 // ── 每个好友独立的消息记录 ──
-const messagesByFriend = ref<Record<number, Message[]>>({
-    1: [
-        {
-            id: 101,
-            content: "你好！欢迎来到 Simple Chat 👋",
-            isSelf: false,
-            time: "09:30",
-        },
-        { id: 102, content: "你好！今天天气真好", isSelf: true, time: "09:31" },
-    ],
-    2: [{ id: 201, content: "嗨 👋", isSelf: false, time: "10:00" }],
-    3: [],
-    4: [
-        {
-            id: 401,
-            content: "周末一起出去玩吗？",
-            isSelf: false,
-            time: "昨天 20:15",
-        },
-        {
-            id: 402,
-            content: "好呀，想去哪里？",
-            isSelf: true,
-            time: "昨天 20:16",
-        },
-    ],
-    5: [],
-});
+const messagesByFriend = ref<Record<number, Message[]>>({});
 
 const activeFriend = computed(() =>
     friends.value.find((f) => f.id === activeFriendId.value),
@@ -132,39 +114,55 @@ const messages = computed(
     () => messagesByFriend.value[activeFriendId.value] ?? [],
 );
 
-function sendMessage() {
+const sendMessage = () => {
     const text = inputText.value.trim();
+
     if (!text) return;
 
     const now = new Date();
-    const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
-    messagesByFriend.value[activeFriendId.value].push({
-        id: Date.now(),
+    const friendId = activeFriendId.value;
+
+    const request = {
+        fromUserId: auth.user!.id,
+        toUserId: friendId,
         content: text,
-        isSelf: true,
-        time,
-    });
-    inputText.value = "";
+        sendTime: now.toISOString(),
+        isRead: 1,
+    };
 
-    // 模拟自动回复
-    setTimeout(() => {
-        const t = new Date();
-        messagesByFriend.value[activeFriendId.value].push({
-            id: Date.now(),
-            content: "已收到你的消息 😊",
-            isSelf: false,
-            time: `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`,
+    post<Message>("/api/chat/send", {
+        ...request,
+    })
+        .then((info) => {
+            // 如果该朋友的聊天记录不存在，先初始化为一个空数组
+            messagesByFriend.value[friendId] ||= [];
+
+            messagesByFriend.value[friendId].push({
+                ...request,
+                id: info.id,
+            });
+        })
+        .catch((_e) => {
+            mesNaive.error("发送消息失败");
+        })
+        .finally(() => {
+            inputText.value = "";
         });
-    }, 1000);
-}
+};
 
 const getFriends = async () => {
     try {
         const res = await get<Friend[]>("/api/friends/get", {
             userId: auth.user!.id,
         });
-        friends.value = res;
+
+        friends.value = res.sort((a, b) => {
+            if (b.status === 1 && a.status !== 1) return 1;
+            if (a.status === 1 && b.status !== 1) return -1;
+            return 0;
+        });
+
         if (res.length !== 0) {
             activeFriendId.value = res[0]!.id;
         }
@@ -173,8 +171,32 @@ const getFriends = async () => {
     }
 };
 
-onMounted(() => {
-    getFriends();
+const getChatHistory = async () => {
+    try {
+        const res = await get<Message[]>("/api/chat/history", {
+            userId: auth.user!.id,
+        });
+        if (res.length === 0) return;
+
+        // 按对方用户 ID 分组, number表示正在对话的对方ID
+        const grouped: Record<number, Message[]> = {};
+        for (const msg of res) {
+            const otherId =
+                msg.fromUserId === auth.user!.id
+                    ? msg.toUserId
+                    : msg.fromUserId;
+            if (!grouped[otherId]) grouped[otherId] = [];
+            grouped[otherId].push(msg);
+        }
+        messagesByFriend.value = grouped;
+    } catch (e) {
+        console.log(e);
+    }
+};
+
+onMounted(async () => {
+    await getChatHistory();
+    await getFriends();
 });
 </script>
 
@@ -186,7 +208,7 @@ onMounted(() => {
             :selfId="auth.user!.id"
             @select="activeFriendId = $event"
         />
-        <div class="flex flex-col flex-1 overflow-hidden">
+        <div class="flex flex-col flex-1">
             <ChatHeader
                 v-if="auth.user !== null"
                 :friend-name="activeFriend?.nickname ?? ''"
@@ -198,8 +220,11 @@ onMounted(() => {
                 :logoutwebsocket="wsStore.closeWebSocket"
             />
 
-            <div class="flex flex-col flex-1">
-                <ChatMessages :messages="messages" />
+            <div class="flex flex-col flex-1 overflow-hidden">
+                <ChatMessages
+                    :messages="messages"
+                    :current-user-id="auth.user!.id"
+                />
                 <ChatInput v-model="inputText" @send="sendMessage" />
             </div>
         </div>
