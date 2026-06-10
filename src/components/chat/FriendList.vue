@@ -5,21 +5,26 @@ import {
     NDrawer,
     NDrawerContent,
     NInput,
+    NSpin,
     useMessage,
 } from "naive-ui";
-import { Plus, Search, UserPlus, X } from "@vicons/tabler";
-import { ref, computed } from "vue";
+import { Plus, Search, UserPlus, User, Minus } from "@vicons/tabler";
+import { ref, watch } from "vue";
+import type { UserInfo } from "@/stores/auth";
+import { ApiError, get, post } from "@/utils/request";
 
 export interface Friend {
     id: number;
-    name: string;
+    username: string;
+    nickname: string;
     avatar: string;
-    online: boolean;
+    status: number;
 }
 
-defineProps<{
+const props = defineProps<{
     friends: Friend[];
     activeId: number;
+    selfId: number;
 }>();
 
 const showDrawer = ref(false);
@@ -31,44 +36,65 @@ const emit = defineEmits<{
 
 const message = useMessage();
 
-// ── 模拟可搜索的用户池 ──
-const searchableUsers = [
-    { id: 10, name: "张三", avatar: "👨" },
-    { id: 11, name: "李四", avatar: "👩" },
-    { id: 12, name: "王五", avatar: "🧑" },
-    { id: 13, name: "赵六", avatar: "👦" },
-    { id: 14, name: "孙七", avatar: "👧" },
-    { id: 15, name: "测试员", avatar: "🧪" },
-    { id: 16, name: "开发者", avatar: "💻" },
-    { id: 17, name: "设计师", avatar: "🎨" },
-];
+// ── 搜索好友 ──
+const searchResults = ref<UserInfo[]>([]);
+const searching = ref(false);
 
-const searchResults = computed(() => {
-    const q = searchQuery.value.trim().toLowerCase();
-    if (!q) return [];
-    return searchableUsers.filter((u) => u.name.toLowerCase().includes(q));
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+watch(searchQuery, (val) => {
+    const q = val.trim();
+    if (!q) {
+        searchResults.value = [];
+        return;
+    }
+
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = setTimeout(async () => {
+        searching.value = true;
+        try {
+            const res = await get<UserInfo[]>("/api/friends/search", {
+                nickname: q,
+            });
+            searchResults.value = res.filter(
+                (user) => user.id !== props.selfId,
+            );
+        } catch {
+            searchResults.value = [];
+        } finally {
+            searching.value = false;
+        }
+    }, 300);
 });
 
-function addFriend(userId: number) {
-    // 模拟添加好友
-    const user = searchableUsers.find((u) => u.id === userId);
-    if (user) {
-        message.success(`已发送好友申请给 ${user.name}`);
+async function addFriend(userId: number) {
+    try {
+        await post("/api/friends/request", {
+            fromUserId: props.selfId,
+            toUserId: userId,
+        });
+        searchQuery.value = "";
+        showDrawer.value = false;
+        message.success("好友申请已发送");
+        searchResults.value = searchResults.value.filter(
+            (u) => u.id !== userId,
+        );
+    } catch (e: unknown) {
+        message.error(e instanceof ApiError ? e.message : "请求失败");
     }
 }
 </script>
 
 <template>
-    <div class="flex w-60 flex-col border-r border-gray-200 bg-white">
+    <div class="flex w-64 flex-col border-r border-gray-200 bg-white">
         <!-- 标题 -->
         <div
-            class="flex items-center justify-between border-b border-gray-100 px-6 py-2"
+            class="flex items-center h-16 justify-between border-b border-gray-200 px-6"
         >
-            <h2
-                class="text-sm font-semibold uppercase tracking-wider text-gray-500"
-            >
-                联系人
-            </h2>
+            <div class="flex items-center gap-3">
+                <img class="h-8 w-8" src="/chat.png" alt="Logo" />
+                <h1 class="text-lg font-semibold text-gray-800">Simple Chat</h1>
+            </div>
             <n-button
                 secondary
                 @click="showDrawer = true"
@@ -86,24 +112,25 @@ function addFriend(userId: number) {
         <div class="flex-1 overflow-y-auto">
             <button
                 v-for="friend in friends"
+                v-if="friends.length !== 0"
                 :key="friend.id"
                 class="flex w-full items-center gap-3 px-6 py-3 text-left transition-colors hover:bg-gray-50"
                 :class="friend.id === activeId ? 'bg-[#4a90d920]!' : ''"
                 @click="emit('select', friend.id)"
             >
                 <div class="relative shrink-0">
-                    <div
+                    <img
                         class="flex h-10 w-10 items-center justify-center rounded-full text-base"
                         :class="
                             friend.id === activeId
                                 ? 'bg-[#4a90d9] text-white'
                                 : 'bg-gray-100 text-gray-600'
                         "
-                    >
-                        {{ friend.avatar }}
-                    </div>
+                        :src="friend.avatar"
+                        alt=""
+                    />
                     <div
-                        v-if="friend.online"
+                        v-if="friend.status === 1"
                         class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-green-400"
                     ></div>
                 </div>
@@ -112,28 +139,49 @@ function addFriend(userId: number) {
                         class="truncate text-sm font-medium"
                         :class="
                             friend.id === activeId
-                                ? 'text-indigo-700'
+                                ? 'text-[#4a90d9]'
                                 : 'text-gray-700'
                         "
                     >
-                        {{ friend.name }}
+                        {{ friend.nickname }}
                     </p>
                     <p class="truncate text-xs text-gray-400">
-                        {{ friend.online ? "在线" : "离线" }}
+                        {{ friend.status === 1 ? "在线" : "离线" }}
                     </p>
                 </div>
             </button>
+            <p v-else class="mt-6 text-center text-gray-400">
+                当前好友列表为空
+            </p>
         </div>
 
         <!-- 搜索好友抽屉 -->
         <n-drawer
             autoFocus
             v-model:show="showDrawer"
-            :width="360"
+            :width="256"
             placement="left"
+            v-on:afterLeave="() => (searchQuery = '')"
         >
-            <n-drawer-content title="搜索好友">
-                <div class="flex flex-col gap-4">
+            <n-drawer-content body-content-style="padding:0px">
+                <div
+                    class="h-16 mb-3 items-center px-3 flex justify-between border-b border-gray-200"
+                >
+                    <p class="text-lg font-bold">搜索好友</p>
+
+                    <n-button
+                        secondary
+                        @click="showDrawer = false"
+                        size="small"
+                        circle
+                        type="error"
+                    >
+                        <template #icon>
+                            <n-icon size="16"><Minus /></n-icon>
+                        </template>
+                    </n-button>
+                </div>
+                <div class="flex flex-col gap-4 px-3">
                     <!-- 搜索框 -->
                     <n-input
                         v-model:value="searchQuery"
@@ -154,6 +202,11 @@ function addFriend(userId: number) {
                         输入昵称查找你要找的人
                     </p>
 
+                    <!-- 加载中 -->
+                    <div v-else-if="searching" class="flex justify-center py-8">
+                        <n-spin size="small" />
+                    </div>
+
                     <!-- 无结果 -->
                     <p
                         v-else-if="searchResults.length === 0"
@@ -169,25 +222,37 @@ function addFriend(userId: number) {
                             :key="user.id"
                             class="flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-gray-50"
                         >
-                            <div
-                                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-base text-gray-600"
-                            >
-                                {{ user.avatar }}
-                            </div>
+                            <img
+                                class="h-10 w-10 shrink-0 rounded-full bg-gray-100"
+                                :src="user.avatar"
+                                alt=""
+                            />
                             <span
                                 class="flex-1 text-sm font-medium text-gray-700"
                             >
-                                {{ user.name }}
+                                {{ user.nickname }}
                             </span>
                             <n-button
                                 size="small"
                                 type="primary"
+                                v-if="
+                                    friends.every(
+                                        (friendInfo) =>
+                                            friendInfo.id !== user.id,
+                                    )
+                                "
                                 @click="addFriend(user.id)"
                             >
                                 <template #icon>
                                     <n-icon><UserPlus /></n-icon>
                                 </template>
                                 添加
+                            </n-button>
+                            <n-button size="small" type="info" v-else>
+                                <template #icon>
+                                    <n-icon><User /></n-icon>
+                                </template>
+                                好友
                             </n-button>
                         </div>
                     </div>

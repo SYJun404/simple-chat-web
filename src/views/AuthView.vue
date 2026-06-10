@@ -10,14 +10,16 @@ import {
     NTabPane,
     NTabs,
     useMessage,
-    NFormItemRow,
     type FormInst,
     type FormRules,
 } from "naive-ui";
 import { ApiError, post } from "../utils/request";
+import { useAuthStore } from "../stores/auth";
+import type { UserInfo } from "../stores/auth";
 
 const router = useRouter();
 const message = useMessage();
+const auth = useAuthStore();
 
 const activeTab = ref<"login" | "register">("login");
 
@@ -79,10 +81,12 @@ function handleLogin(e: MouseEvent) {
         loading.value = true;
 
         try {
-            const res = await post("/api/auth/login", {
+            const res = await post<UserInfo>("/api/auth/login", {
                 username: loginModel.value.username,
                 password: loginModel.value.password,
             });
+
+            auth.setUser(res);
             message.success("登录成功");
             router.push({ name: "chat" });
         } catch (e: unknown) {
@@ -100,12 +104,13 @@ function handleRegister(e: MouseEvent) {
         loading.value = true;
 
         try {
-            const res = await post("/api/auth/register", {
+            const res = await post<UserInfo>("/api/auth/register", {
                 username: registerModel.value.username,
                 nickname: registerModel.value.nickname,
                 password: registerModel.value.password,
             });
-            message.success("注册成功，请登录！");
+            auth.setUser(res);
+            message.success("注册成功");
             activeTab.value = "login";
             registerModel.value = {
                 nickname: "",
@@ -113,6 +118,7 @@ function handleRegister(e: MouseEvent) {
                 password: "",
                 confirmPassword: "",
             };
+            router.push({ name: "chat" });
         } catch (e: unknown) {
             message.error(e instanceof ApiError ? e.message : "请求失败");
         } finally {
@@ -163,6 +169,7 @@ function switchTab() {
                         label-placement="top"
                         size="large"
                         class="mt-2"
+                        @keydown.enter.prevent="handleLogin"
                     >
                         <NFormItem label="账号" path="username">
                             <NInput
@@ -201,6 +208,7 @@ function switchTab() {
                         label-placement="top"
                         size="large"
                         class="mt-2"
+                        @keydown.enter.prevent="handleRegister"
                     >
                         <NFormItem label="账号" path="username">
                             <NInput

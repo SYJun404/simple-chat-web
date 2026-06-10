@@ -1,20 +1,98 @@
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, onMounted, h } from "vue";
 import ChatHeader from "@/components/chat/ChatHeader.vue";
 import ChatMessages, { type Message } from "@/components/chat/ChatMessages.vue";
 import ChatInput from "@/components/chat/ChatInput.vue";
 import FriendList, { type Friend } from "@/components/chat/FriendList.vue";
+import { useAuthStore } from "../stores/auth";
+import { useWebSocketStore } from "../stores/websocket";
+import { get, post } from "@/utils/request";
+import { useNotification, NAvatar, NButton, NIcon } from "naive-ui";
+import { CircleCheck, CircleX } from "@vicons/tabler";
+
+const auth = useAuthStore();
+
+const notification = useNotification();
+
+// ---websocket---
+const wsStore = useWebSocketStore();
+
+wsStore.setHandlers({
+    onChatMessage(data) {
+        /* 更新消息列表 */
+    },
+    onFriendRequest(data) {
+        const n = notification.create({
+            title: data.fromNickname,
+            description: "请求成为你的好友",
+            closable: false,
+            avatar: () =>
+                h(NAvatar, {
+                    size: "small",
+                    round: true,
+                    src: data.fromAvatar,
+                }),
+            action: () => [
+                h(
+                    NButton,
+                    {
+                        size: "small",
+                        type: "success",
+                        round: true,
+                        onClick() {
+                            post("/api/friends/accepted", {
+                                fromUserId: data.fromUserId,
+                                toUserId: auth.user!.id,
+                            })
+                                .then(() => {
+                                    n.destroy();
+                                })
+                                .catch((e) => {
+                                    console.log(e);
+                                    n.destroy();
+                                });
+                        },
+                    },
+                    {
+                        icon: () =>
+                            h(NIcon, null, { default: () => h(CircleCheck) }),
+                        default: () => "同意",
+                    },
+                ),
+                h(
+                    NButton,
+                    {
+                        size: "small",
+                        type: "error",
+                        style: "margin-left: 12px",
+                        round: true,
+                        onClick() {
+                            n.destroy();
+                        },
+                    },
+                    {
+                        icon: () =>
+                            h(NIcon, null, { default: () => h(CircleX) }),
+                        default: () => "拒绝",
+                    },
+                ),
+            ],
+        });
+    },
+    onFriendAccepted(_data) {
+        getFriends();
+    },
+});
+
+wsStore.initWebSocket(auth.user!.id);
+// ---websocket---
+
+const inputText = ref("");
 
 // ── 好友数据 ──
-const friends = ref<Friend[]>([
-    { id: 1, name: "小明", avatar: "😊", online: true },
-    { id: 2, name: "小红", avatar: "🌸", online: true },
-    { id: 3, name: "小刚", avatar: "💪", online: false },
-    { id: 4, name: "小丽", avatar: "🌟", online: true },
-    { id: 5, name: "大白", avatar: "🤖", online: false },
-]);
+const friends = ref<Friend[]>([]);
 
-const activeFriendId = ref(friends.value[0].id);
+const activeFriendId = ref(0);
 
 // ── 每个好友独立的消息记录 ──
 const messagesByFriend = ref<Record<number, Message[]>>({
@@ -54,8 +132,6 @@ const messages = computed(
     () => messagesByFriend.value[activeFriendId.value] ?? [],
 );
 
-const inputText = ref("");
-
 function sendMessage() {
     const text = inputText.value.trim();
     if (!text) return;
@@ -82,21 +158,46 @@ function sendMessage() {
         });
     }, 1000);
 }
+
+const getFriends = async () => {
+    try {
+        const res = await get<Friend[]>("/api/friends/get", {
+            userId: auth.user!.id,
+        });
+        friends.value = res;
+        if (res.length !== 0) {
+            activeFriendId.value = res[0]!.id;
+        }
+    } catch (e) {
+        console.log(e);
+    }
+};
+
+onMounted(() => {
+    getFriends();
+});
 </script>
 
 <template>
-    <div class="flex h-screen flex-col bg-gray-50">
-        <ChatHeader
-            :friend-name="activeFriend?.name ?? ''"
-            :message-count="messages.length"
+    <div class="flex h-screen bg-gray-50">
+        <FriendList
+            :friends="friends"
+            :active-id="activeFriendId"
+            :selfId="auth.user!.id"
+            @select="activeFriendId = $event"
         />
-
-        <div class="flex flex-1 overflow-hidden">
-            <FriendList
-                :friends="friends"
-                :active-id="activeFriendId"
-                @select="activeFriendId = $event"
+        <div class="flex flex-col flex-1 overflow-hidden">
+            <ChatHeader
+                v-if="auth.user !== null"
+                :friend-name="activeFriend?.nickname ?? ''"
+                :message-count="messages.length"
+                :nickname="auth.user!.nickname"
+                :username="auth.user!.username"
+                :avatar="auth.user!.avatar"
+                :logout="auth.logout"
+                :logoutwebsocket="wsStore.closeWebSocket"
             />
+
             <div class="flex flex-col flex-1">
                 <ChatMessages :messages="messages" />
                 <ChatInput v-model="inputText" @send="sendMessage" />
