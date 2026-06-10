@@ -8,8 +8,8 @@ import {
     NSpin,
     useMessage,
 } from "naive-ui";
-import { Plus, Search, UserPlus, User, Minus } from "@vicons/tabler";
-import { ref, watch } from "vue";
+import { Plus, Search, UserPlus, User, X } from "@vicons/tabler";
+import { ref, watch, onMounted, onUnmounted } from "vue";
 import type { UserInfo } from "@/stores/auth";
 import { ApiError, get, post } from "@/utils/request";
 
@@ -35,6 +35,21 @@ const emit = defineEmits<{
 }>();
 
 const message = useMessage();
+
+// ── 响应式宽度 ──
+const drawerWidth = ref(256);
+function updateDrawerWidth() {
+    if (window.innerWidth < 768) {
+        drawerWidth.value = window.innerWidth;
+    }
+}
+onMounted(() => {
+    updateDrawerWidth();
+    window.addEventListener("resize", updateDrawerWidth);
+});
+onUnmounted(() => {
+    window.removeEventListener("resize", updateDrawerWidth);
+});
 
 // ── 搜索好友 ──
 const searchResults = ref<UserInfo[]>([]);
@@ -86,14 +101,16 @@ async function addFriend(userId: number) {
 </script>
 
 <template>
-    <div class="flex w-64 flex-col border-r border-gray-200 bg-white">
+    <div class="flex w-full md:w-64 flex-col border-r border-gray-200 bg-white">
         <!-- 标题 -->
         <div
-            class="flex items-center h-16 justify-between border-b border-gray-200 px-6"
+            class="flex items-center h-14 sm:h-16 justify-between border-b border-gray-200 px-4 sm:px-3"
         >
             <div class="flex items-center gap-3">
-                <img class="h-8 w-8" src="/chat.png" alt="Logo" />
-                <h1 class="text-lg font-semibold text-gray-800">Simple Chat</h1>
+                <img class="h-7 w-7 sm:h-8 sm:w-8" src="/chat.png" alt="Logo" />
+                <h1 class="text-base sm:text-lg font-semibold text-gray-800">
+                    Simple Chat
+                </h1>
             </div>
             <n-button
                 secondary
@@ -114,7 +131,7 @@ async function addFriend(userId: number) {
                 v-for="friend in friends"
                 v-if="friends.length !== 0"
                 :key="friend.id"
-                class="flex w-full items-center gap-3 px-6 py-3 text-left transition-colors hover:bg-gray-50"
+                class="flex w-full items-center gap-3 px-4 sm:px-3 py-3 sm:py-3 text-left transition-colors hover:bg-gray-50 active:bg-gray-100"
                 :class="friend.id === activeId ? 'bg-[#4a90d920]!' : ''"
                 @click="emit('select', friend.id)"
             >
@@ -159,15 +176,28 @@ async function addFriend(userId: number) {
         <n-drawer
             autoFocus
             v-model:show="showDrawer"
-            :width="256"
-            placement="left"
+            :width="drawerWidth"
+            :height="drawerWidth"
+            :placement="drawerWidth !== 256 ? 'bottom' : 'left'"
             v-on:afterLeave="() => (searchQuery = '')"
+            style="border-radius: 0px"
         >
-            <n-drawer-content body-content-style="padding:0px">
+            <n-drawer-content body-content-style="padding:0px;">
                 <div
-                    class="h-16 mb-3 items-center px-3 flex justify-between border-b border-gray-200"
+                    class="h-14 sm:h-16 mb-3 items-center px-4 sm:px-3 flex justify-between border-b border-gray-200"
                 >
-                    <p class="text-lg font-bold">搜索好友</p>
+                    <div class="flex items-center gap-3">
+                        <img
+                            class="h-7 w-7 sm:h-8 sm:w-8"
+                            src="/addF.png"
+                            alt="Logo"
+                        />
+                        <h1
+                            class="text-base sm:text-lg font-semibold text-gray-800"
+                        >
+                            Add Friends
+                        </h1>
+                    </div>
 
                     <n-button
                         secondary
@@ -177,15 +207,15 @@ async function addFriend(userId: number) {
                         type="error"
                     >
                         <template #icon>
-                            <n-icon size="16"><Minus /></n-icon>
+                            <n-icon size="16"><X /></n-icon>
                         </template>
                     </n-button>
                 </div>
-                <div class="flex flex-col gap-4 px-3">
+                <div class="flex flex-col gap-4 px-4 sm:px-3">
                     <!-- 搜索框 -->
                     <n-input
                         v-model:value="searchQuery"
-                        placeholder="输入昵称搜索用户..."
+                        placeholder="Enter Nickname..."
                         clearable
                         size="large"
                     >

@@ -103,6 +103,31 @@ const friends = ref<Friend[]>([]);
 
 const activeFriendId = ref(0);
 
+// ── 移动端响应式 ──
+const isMobile = ref(window.innerWidth < 768);
+const showMobileFriendList = ref(true);
+
+function onResize() {
+    isMobile.value = window.innerWidth < 768;
+    // 从手机切回桌面时，确保两个面板都可见
+    if (!isMobile.value) {
+        showMobileFriendList.value = true;
+    }
+}
+
+window.addEventListener("resize", onResize);
+
+function selectFriend(id: number) {
+    activeFriendId.value = id;
+    if (isMobile.value) {
+        showMobileFriendList.value = false;
+    }
+}
+
+function backToFriendList() {
+    showMobileFriendList.value = true;
+}
+
 // ── 每个好友独立的消息记录 ──
 const messagesByFriend = ref<Record<number, Message[]>>({});
 
@@ -201,14 +226,21 @@ onMounted(async () => {
 </script>
 
 <template>
-    <div class="flex h-screen bg-gray-50">
+    <div class="flex h-dvh bg-gray-50">
+        <!-- 好友列表（桌面端始终可见；移动端通过 showMobileFriendList 切换） -->
         <FriendList
+            v-show="!isMobile || showMobileFriendList"
             :friends="friends"
             :active-id="activeFriendId"
             :selfId="auth.user!.id"
-            @select="activeFriendId = $event"
+            @select="selectFriend"
         />
-        <div class="flex flex-col flex-1">
+
+        <!-- 聊天区域（桌面端始终可见；移动端选择好友后可见） -->
+        <div
+            v-show="!isMobile || !showMobileFriendList"
+            class="flex flex-col flex-1 min-w-0"
+        >
             <ChatHeader
                 v-if="auth.user !== null"
                 :friend-name="activeFriend?.nickname ?? ''"
@@ -218,6 +250,8 @@ onMounted(async () => {
                 :avatar="auth.user!.avatar"
                 :logout="auth.logout"
                 :logoutwebsocket="wsStore.closeWebSocket"
+                :show-back="isMobile"
+                @back="backToFriendList"
             />
 
             <div class="flex flex-col flex-1 overflow-hidden">

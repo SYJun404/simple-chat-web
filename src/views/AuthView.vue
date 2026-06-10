@@ -127,6 +127,14 @@ function handleRegister(e: MouseEvent) {
     });
 }
 
+const windowWidth = ref(window.innerWidth);
+
+function onResize() {
+    windowWidth.value = window.innerWidth;
+}
+
+window.addEventListener("resize", onResize);
+
 function switchTab() {
     loginFormRef.value?.restoreValidation();
     registerFormRef.value?.restoreValidation();
@@ -135,22 +143,31 @@ function switchTab() {
 
 <template>
     <div
-        class="flex min-h-screen items-center justify-center bg-linear-to-br from-sky-50 via-white to-indigo-50 px-4"
+        class="flex min-h-dvh items-center justify-center bg-linear-to-br from-sky-50 via-white to-indigo-50 px-4"
     >
         <NCard
             class="w-full max-w-md shadow-2xl! shadow-indigo-200/50!"
             :bordered="false"
             size="large"
+            :style="{ padding: windowWidth <= 480 ? '10px 12px' : '12px 16px' }"
         >
             <!-- Logo -->
-            <div class="mb-6 text-center">
+            <div class="mb-4 sm:mb-6 text-center">
                 <div class="flex justify-center items-center w-full">
-                    <img class="h-14 w-14" src="/public/chat.png" alt="Logo" />
+                    <img
+                        class="h-11 w-11 sm:h-14 sm:w-14"
+                        src="/public/chat.png"
+                        alt="Logo"
+                    />
                 </div>
-                <h1 class="text-lg mt-2 font-bold text-gray-800">
+                <h1
+                    class="text-base sm:text-lg mt-1.5 sm:mt-2 font-bold text-gray-800"
+                >
                     Simple Chat
                 </h1>
-                <p class="mt-1 text font-bold text-gray-300">
+                <p
+                    class="mt-0.5 sm:mt-1 text-xs sm:text-sm font-bold text-gray-300"
+                >
                     Developed By SYJun
                 </p>
             </div>
@@ -162,7 +179,11 @@ function switchTab() {
                 animated
                 justify-content="space-evenly"
                 @update:value="switchTab"
-                pane-style="padding:4px; padding-top:20px; box-sizing: border-box;"
+                :pane-style="
+                    windowWidth <= 480
+                        ? 'padding:0px; padding-top:16px; box-sizing: border-box;'
+                        : 'padding:4px; padding-top:20px; box-sizing: border-box;'
+                "
             >
                 <!-- 登录选项卡 -->
                 <NTabPane name="login" tab="Login">

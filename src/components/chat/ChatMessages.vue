@@ -71,7 +71,10 @@ function formatDate(iso: string): string {
 </script>
 
 <template>
-    <div ref="scrollRef" class="flex-1 overflow-y-auto px-4 py-6">
+    <div
+        ref="scrollRef"
+        class="flex-1 overflow-y-auto px-3 sm:px-4 py-4 sm:py-6"
+    >
         <div class="mx-auto max-w-3xl space-y-3">
             <template v-for="(msg, idx) in messages" :key="msg.id">
                 <!-- 日期分隔 -->

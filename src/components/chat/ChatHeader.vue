@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { post } from "@/utils/request";
-import { NPopconfirm } from "naive-ui";
+import { NPopconfirm, NIcon } from "naive-ui";
+import { ArrowLeft } from "@vicons/tabler";
 import { useRouter } from "vue-router";
 
 const props = defineProps<{
@@ -11,6 +12,11 @@ const props = defineProps<{
     avatar: string;
     logout: () => void;
     logoutwebsocket: () => void;
+    showBack?: boolean;
+}>();
+
+const emit = defineEmits<{
+    back: [];
 }>();
 
 const router = useRouter();
@@ -32,15 +38,34 @@ function handleLogout() {
 
 <template>
     <header
-        class="flex h-16 items-center justify-between border-b border-gray-200 bg-white px-6"
+        class="flex h-16 sm:h-16 items-center justify-between border-b border-gray-200 bg-white px-3 sm:px-6"
     >
-        <div class="flex items-center" v-if="friendName">
-            <span class="text-sm text-gray-400">{{ friendName }} </span>
-            <div class="text-sm text-gray-400">
-                &nbsp;/ {{ messageCount }} 条消息
+        <div class="flex items-center gap-2" v-if="friendName">
+            <button
+                v-if="showBack"
+                class="flex items-center justify-center rounded-full pr-1.5 text-gray-500 transition-colors hover:bg-gray-100 active:bg-gray-200"
+                @click="emit('back')"
+            >
+                <n-icon size="22"><ArrowLeft /></n-icon>
+            </button>
+            <span
+                class="text-sm sm:text-base text-gray-400 truncate max-w-30 sm:max-w-none"
+            >
+                {{ friendName }}
+            </span>
+            <div class="hidden sm:block text-sm text-gray-400">
+                / {{ messageCount }} 条消息
             </div>
         </div>
-        <div v-else></div>
+        <div v-else>
+            <button
+                v-if="showBack"
+                class="flex items-center justify-center rounded-full pr-1.5 text-gray-500 transition-colors hover:bg-gray-100 active:bg-gray-200"
+                @click="emit('back')"
+            >
+                <n-icon size="22"><ArrowLeft /></n-icon>
+            </button>
+        </div>
 
         <NPopconfirm
             positiveText="确定"
