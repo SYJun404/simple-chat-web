@@ -39,7 +39,7 @@ const message = useMessage();
 // ── 响应式宽度 ──
 const drawerWidth = ref(256);
 function updateDrawerWidth() {
-    if (window.innerWidth < 768) {
+    if (window.innerWidth < 450) {
         drawerWidth.value = window.innerWidth;
     }
 }
@@ -178,7 +178,7 @@ async function addFriend(userId: number) {
             v-model:show="showDrawer"
             :width="drawerWidth"
             :height="drawerWidth"
-            :placement="drawerWidth !== 256 ? 'bottom' : 'left'"
+            :placement="drawerWidth === 256 ? 'left' : 'bottom'"
             v-on:afterLeave="() => (searchQuery = '')"
             style="border-radius: 0px"
         >

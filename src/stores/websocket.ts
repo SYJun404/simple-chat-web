@@ -53,9 +53,11 @@ export const useWebSocketStore = defineStore("websocket", () => {
         if (socket.value && socket.value.readyState === WebSocket.OPEN) return;
         if (socket.value) socket.value.close();
 
-        socket.value = new WebSocket(
-            `ws://localhost:8080/ws/chat?userId=${userId}`,
-        );
+        const wsBaseUrl = import.meta.env.DEV
+            ? "ws://localhost:8080"
+            : `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}`;
+
+        socket.value = new WebSocket(`${wsBaseUrl}/ws/chat?userId=${userId}`);
 
         socket.value.onopen = () => {
             isConnected.value = true;

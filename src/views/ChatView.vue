@@ -29,6 +29,11 @@ wsStore.setHandlers({
             sendTime: data.sendTime,
             isRead: 1,
         });
+        if (data.fromUserId !== activeFriendId.value) {
+            const friend = friends.value.find((f) => f.id === data.fromUserId);
+            if (friend === undefined) return;
+            mesNaive.success(`${friend.nickname} 给你发了条新信息！`);
+        }
     },
     onFriendRequest(data) {
         const n = notification.create({
