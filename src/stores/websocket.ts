@@ -13,7 +13,7 @@ export interface ChatMessage {
 export interface FriendRequestData {
     fromUserId: number;
     fromNickname: string;
-    fromAvatar: string;
+    fromRecordId: number;
 }
 
 export interface FriendAcceptedData {
@@ -31,8 +31,6 @@ interface NotificationHandlers {
     onChatMessage: (data: ChatMessage) => void;
 }
 
-// ── Store ──
-
 export const useWebSocketStore = defineStore("websocket", () => {
     const socket = ref<WebSocket | null>(null);
     const isConnected = ref(false);
@@ -49,7 +47,7 @@ export const useWebSocketStore = defineStore("websocket", () => {
         handlers = h;
     }
 
-    function initWebSocket(userId: number) {
+    function initWebSocket(username: string) {
         if (socket.value && socket.value.readyState === WebSocket.OPEN) return;
         if (socket.value) socket.value.close();
 
@@ -57,7 +55,9 @@ export const useWebSocketStore = defineStore("websocket", () => {
             ? "ws://localhost:8080"
             : `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}`;
 
-        socket.value = new WebSocket(`${wsBaseUrl}/ws/chat?userId=${userId}`);
+        socket.value = new WebSocket(
+            `${wsBaseUrl}/ws/chat?username=${username}`,
+        );
 
         socket.value.onopen = () => {
             isConnected.value = true;
@@ -90,15 +90,15 @@ export const useWebSocketStore = defineStore("websocket", () => {
         socket.value.onclose = () => {
             isConnected.value = false;
             socket.value = null;
-            tryReconnect(userId);
+            tryReconnect(username);
         };
     }
 
-    function tryReconnect(userId: number) {
+    function tryReconnect(username: string) {
         if (reconnectAttempts >= MAX_RECONNECT) return;
         reconnectAttempts++;
         reconnectTimer = setTimeout(() => {
-            initWebSocket(userId);
+            initWebSocket(username);
         }, 3000 * reconnectAttempts);
     }
 

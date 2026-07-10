@@ -75,7 +75,7 @@ function formatDate(iso: string): string {
         ref="scrollRef"
         class="flex-1 overflow-y-auto px-3 sm:px-4 py-4 sm:py-6"
     >
-        <div class="mx-auto max-w-3xl space-y-3">
+        <div class="mx-auto space-y-3">
             <template v-for="(msg, idx) in messages" :key="msg.id">
                 <!-- 日期分隔 -->
                 <div
@@ -90,23 +90,32 @@ function formatDate(iso: string): string {
                 </div>
 
                 <div
-                    class="flex"
+                    class="flex items-start gap-2"
                     :class="
                         msg.fromUserId === currentUserId
                             ? 'justify-end'
                             : 'justify-start'
                     "
                 >
+                    <!-- 对方消息：头像在左侧 -->
+                    <img
+                        v-if="msg.fromUserId !== currentUserId"
+                        :src="`/icons/${msg.fromUserId % 5}.png`"
+                        class="h-8 w-8 bg-white shrink-0 rounded-full object-cover"
+                        alt="avatar"
+                    />
+
                     <div
-                        class="max-w-[70%] rounded-2xl px-4 py-2.5 shadow-xs"
+                        class="max-w-[70%] rounded-xl px-4 py-2.5"
                         :class="
                             msg.fromUserId === currentUserId
-                                ? 'bg-[#18a058] text-white rounded-br-md'
-                                : 'bg-white text-gray-800 rounded-bl-md'
+                                ? 'bg-[#4a90d9] text-white '
+                                : 'bg-gray-200 text-gray-800 '
                         "
                     >
+                        <p class="text-sm leading-relaxed">{{ msg.content }}</p>
                         <p
-                            class="mb-1 text-left text-[11px]"
+                            class="mt-1 text-left text-[11px]"
                             :class="
                                 msg.fromUserId === currentUserId
                                     ? 'text-white/70'
@@ -115,8 +124,15 @@ function formatDate(iso: string): string {
                         >
                             {{ formatTime(msg.sendTime) }}
                         </p>
-                        <p class="text-sm leading-relaxed">{{ msg.content }}</p>
                     </div>
+
+                    <!-- 自己消息：头像在右侧 -->
+                    <img
+                        v-if="msg.fromUserId === currentUserId"
+                        :src="`/icons/${msg.fromUserId % 5}.png`"
+                        class="h-8 w-8 bg-white shrink-0 rounded-full object-cover"
+                        alt="avatar"
+                    />
                 </div>
             </template>
         </div>

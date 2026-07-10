@@ -84,7 +84,7 @@ watch(searchQuery, (val) => {
 
 async function addFriend(userId: number) {
     try {
-        await post("/api/friends/request", {
+        const recordId = await post("/api/friends/request", {
             fromUserId: props.selfId,
             toUserId: userId,
         });
@@ -143,7 +143,7 @@ async function addFriend(userId: number) {
                                 ? 'bg-[#4a90d9] text-white'
                                 : 'bg-gray-100 text-gray-600'
                         "
-                        :src="friend.avatar"
+                        :src="`/icons/${friend.id % 5}.png`"
                         alt=""
                     />
                     <div
@@ -254,7 +254,7 @@ async function addFriend(userId: number) {
                         >
                             <img
                                 class="h-10 w-10 shrink-0 rounded-full bg-gray-100"
-                                :src="user.avatar"
+                                :src="`/icons/${user.id % 5}.png`"
                                 alt=""
                             />
                             <span

@@ -43,7 +43,7 @@ const loginRules: FormRules = {
     ],
     password: [
         { required: true, message: "请输入密码", trigger: "blur" },
-        { min: 6, message: "密码至少 6 位", trigger: "blur" },
+        { min: 1, message: "密码至少 6 位", trigger: "blur" },
     ],
 };
 
